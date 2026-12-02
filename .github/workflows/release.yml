@@ -1,0 +1,39 @@
+name: release
+
+# Push a tag like v0.1.0 (matching src/Cargo.toml's version) to publish
+# azimuth-macos-universal.tar.gz and its .sha256 on the GitHub release.
+# -dot-azimuth-bin-install downloads and verifies these two files.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Toolchains for both architectures
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Rust unit tests
+        run: cargo test --locked --manifest-path src/Cargo.toml
+
+      - name: Build universal binary and archive
+        run: make dist DIST_TARGETS="aarch64-apple-darwin x86_64-apple-darwin"
+
+      - name: Check the archive
+        run: |
+          lipo -info dist/azimuth | grep -q arm64
+          lipo -info dist/azimuth | grep -q x86_64
+          test "$(dist/azimuth --version)" = "azimuth ${GITHUB_REF_NAME#v}"
+          cd dist && shasum -a 256 -c azimuth-macos-universal.tar.gz.sha256
+
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          files: |
+            dist/azimuth-macos-universal.tar.gz
+            dist/azimuth-macos-universal.tar.gz.sha256

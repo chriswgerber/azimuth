@@ -6,7 +6,16 @@ function -dot-brew-bundle-install() {
   #
   # Usage:
   #   $1 = Brewfile to use. Defaults to env `BREW_FILE`
+  if -dot-azimuth-has-bin; then
+    BREW_FILE="${BREW_FILE}" "${AZIMUTH_BIN}" brew-bundle-install "$@"
+  else
+    -dot-brew-bundle-install-zsh "$@"
+  fi
+}
 
+
+# zsh body of -dot-brew-bundle-install.
+function -dot-brew-bundle-install-zsh() {
   local _brewfile=${1:=${BREW_FILE}};
   local _brew=$(command -v brew);
 
@@ -27,7 +36,16 @@ function -dot-brew-bundle-dump() {
   #
   # Usage:
   #   $1 = Brewfile to write. Defaults to env `BREW_FILE`
+  if -dot-azimuth-has-bin; then
+    BREW_FILE="${BREW_FILE}" "${AZIMUTH_BIN}" brew-bundle-dump "$@"
+  else
+    -dot-brew-bundle-dump-zsh "$@"
+  fi
+}
 
+
+# zsh body of -dot-brew-bundle-dump.
+function -dot-brew-bundle-dump-zsh() {
   local _brewfile=${1:=${BREW_FILE}};
   local _brew=$(command -v brew);
 
@@ -47,7 +65,18 @@ function -dot-brew-upgrade() {
   # if $BREW_FILE is defined, it will also dump installed packages to $BREW_FILE.
   #
   # To enable verbose brew commands, set the end $ZSH_DEBUG.
+  if -dot-azimuth-has-bin; then
+    BREW_FILE="${BREW_FILE}" ZSH_DEBUG="${ZSH_DEBUG}" \
+      BREW_CLEANUP_PRUNE_DAYS="${BREW_CLEANUP_PRUNE_DAYS}" \
+      "${AZIMUTH_BIN}" brew-upgrade
+  else
+    -dot-brew-upgrade-zsh "$@"
+  fi
+}
 
+
+# zsh body of -dot-brew-upgrade.
+function -dot-brew-upgrade-zsh() {
   local _update_args;
   local _upgrade_args;
   local _dump_args;

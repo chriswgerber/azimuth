@@ -9,4 +9,7 @@
 #===============================================================================
 
 
-_CUR_DIR=$(dirname "$0")
+_CUR_DIR=${0:h}
+# Absolute install directory, for paths used after the caller may have
+# changed directory (the azimuth binary, init.zsh, templates).
+AZIMUTH_DIR=${0:A:h}

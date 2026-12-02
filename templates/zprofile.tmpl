@@ -1,0 +1,9 @@
+# ~/.zprofile: from `-dot-azimuth-bootstrap zprofile > ~/.zprofile` (azimuth's templates/zprofile.tmpl).
+#
+# Login shells only (a new terminal window), before ~/.zshrc. Put setup
+# here that child shells inherit through the environment.
+
+# Homebrew: PATH, MANPATH, and INFOPATH.
+if [[ -x {{BREW_PREFIX}}/bin/brew ]]; then
+  eval "$({{BREW_PREFIX}}/bin/brew shellenv)"
+fi

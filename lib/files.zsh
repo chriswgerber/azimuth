@@ -31,15 +31,16 @@ function -dot-dir-glob-source() {
 
   local _target_file=$1
   local base_dir=${2:=$DOTFILES_DIR}
+  local the_file
+  local -a reply
 
   -dot-file-source "${_target_file}"
 
-  # if command -v fd; then
-  #   fd -pd 2 "${base_dir}/[a-z]*/${_target_file}" "${base_dir}" -exec -dot-file-source
-  #   return
-  # fi
+  # A glob in this shell, in the same order `ls` used (both sort with
+  # strcoll). The baseline started `$SHELL -c "ls ..."` here.
+  -azimuth-glob "${(b)base_dir}/*/${(b)_target_file}"
 
-  for the_file in $($SHELL +o nomatch -c "ls ${base_dir}/*/${_target_file} 2>/dev/null"); do
+  for the_file in "${reply[@]}"; do
     -dot-file-source $the_file;
   done
 
@@ -64,11 +65,24 @@ function -dot-dir-repos-upgrade() {
   # Usage:
   #   $1 = Directory to check for repos.
   #   $2 = Array of directory names to ignore
+  if -dot-azimuth-has-bin; then
+    "${AZIMUTH_BIN}" dir-repos-upgrade "${1}" "${2}"
+  else
+    -dot-dir-repos-upgrade-zsh "$@"
+  fi
+}
 
+
+# zsh body of -dot-dir-repos-upgrade. Kept as in the baseline, including
+# the `__ignore_dirs` typo (the "no ignores" branch never runs) and using
+# only $2 as an ignore name. The loop variable is local here; the
+# baseline assigned a global `i`.
+function -dot-dir-repos-upgrade-zsh() {
   local _remote_url
   local _found
   local _target_dir=$1
   local _ignore_dirs=(${2})
+  local i
 
   if test ${#__ignore_dirs[@]} -eq 0; then
     _found=($(find "${_target_dir}" -maxdepth 1 -type d \
@@ -105,6 +119,22 @@ function -dot-symlink-update() {
   #   $1 = Source file to use as link.
   #   $2 = Destination for symlink.
 
+  # Already linked: nothing to do and no process needed. Startup files call
+  # this for every config link, so this is the common case.
+  if test -L "$HOME/${2#"$HOME/"}"; then
+    return 0
+  fi
+
+  if -dot-azimuth-has-bin; then
+    DOTFILES_DIR="${DOTFILES_DIR}" HOME="${HOME}" "${AZIMUTH_BIN}" symlink-update "$@"
+  else
+    -dot-symlink-update-zsh "$@"
+  fi
+}
+
+
+# zsh body of -dot-symlink-update.
+function -dot-symlink-update-zsh() {
   local _src="$DOTFILES_DIR/${1#"$DOTFILES_DIR/"}"
   local _dest="$HOME/${2#"$HOME/"}"
   local _dest_dir

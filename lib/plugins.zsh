@@ -9,19 +9,45 @@ function -dot-github-repo-install() {
   #   $2 (required) = Filesystem Location
   #   $3            = Protocol (SSH|HTTPS)
 
+  # Like the baseline, default GIT_PROTOCOL in the caller.
+  : ${GIT_PROTOCOL:=ssh}
+
+  if -dot-azimuth-has-bin; then
+    GIT_PROTOCOL="${GIT_PROTOCOL}" "${AZIMUTH_BIN}" github-repo-install "$@"
+  else
+    -dot-github-repo-install-zsh "$@"
+  fi
+}
+
+
+# zsh body of -dot-github-repo-install.
+#
+# Safety change from the baseline: a directory that already has .git is
+# never deleted. The baseline ran `rm -r` whenever `git remote -v` failed,
+# so a broken git (for example after an Xcode update, before the license
+# is accepted again) deleted the repository. That includes
+# /opt/homebrew, which brew/init.zsh passes on every startup.
+function -dot-github-repo-install-zsh() {
   local __test
   local __url
   local __repo="${1}"
   local __dir="${2}"
   local __protocol="${GIT_PROTOCOL:=ssh}"
+  local -i __remote_rc
 
   if ! test -d $__dir; then
     mkdir -p $__dir;
   fi
 
   __test=$(git -C $__dir remote -v &>/dev/null)
+  __remote_rc=$?
 
-  if test $? -ne 0 -o ! -d "${__dir}/.git"; then
+  if test $__remote_rc -ne 0 -o ! -d "${__dir}/.git"; then
+    if test -d "${__dir}/.git"; then
+      print -u2 -r -- "azimuth: ${__dir} has a .git directory, but 'git -C ${__dir} remote -v' failed; not deleting it"
+      return 1
+    fi
+
     if test "$3"; then __protocol="$3"; fi;
 
     case $__protocol in

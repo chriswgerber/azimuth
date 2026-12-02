@@ -1,0 +1,9 @@
+# ~/.zshenv: from `-dot-azimuth-bootstrap zshenv > ~/.zshenv` (azimuth's templates/zshenv.tmpl).
+#
+# Every zsh reads this file, including scripts and `zsh -c`, so it only
+# sets variables and runs nothing. Dotfiles config.zsh files may override
+# these.
+export DOTFILES_DIR={{DOTFILES_DIR}}
+export DOT_CACHE_DIR={{DOT_CACHE_DIR}}
+export ZSH_CACHE_DIR="${DOT_CACHE_DIR}"
+export ZSH_COMPDUMP="${DOT_CACHE_DIR}/zcompdump"

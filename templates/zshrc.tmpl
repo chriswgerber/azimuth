@@ -1,0 +1,6 @@
+# ~/.zshrc: from `-dot-azimuth-bootstrap zshrc > ~/.zshrc` (azimuth's templates/zshrc.tmpl).
+#
+# Interactive shells only. Loads azimuth, then -dot-main runs init.zsh:
+# functions, config.zsh and init.zsh files from the dotfiles, and compinit.
+source {{AZIMUTH_DIR}}/main.zsh
+-dot-main "${DOTFILES_DIR}"

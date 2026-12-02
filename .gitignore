@@ -1,4 +1,24 @@
 /docs/azimuth.1
 /docs/azimuth.functions.md
-
 /build/
+
+# Compiled zsh. Each machine builds these; they depend on the zsh version.
+*.zwc
+*.zwc.old
+
+# Rust build output, release archives, and the installed binary (from
+# `make rust` or -dot-azimuth-bin-install). src/Cargo.lock is committed.
+/src/target/
+/dist/
+/libexec/azimuth
+
+# Generated on each machine by -dot-init-compile.
+.azimuth/
+
+# Benchmark scratch space and results. One sample set is committed for the
+# report test.
+/bench/.build/
+/bench/inventory.tsv
+/bench/results/*
+!/bench/results/sample/
+/config.mk

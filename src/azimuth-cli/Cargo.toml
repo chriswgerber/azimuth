@@ -1,0 +1,14 @@
+[package]
+name = "azimuth-cli"
+description = "The azimuth binary, called by the -dot-* zsh stubs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "azimuth"
+path = "src/main.rs"
+
+[dependencies]
+azimuth-core = { path = "../azimuth-core" }
