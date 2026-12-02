@@ -26,7 +26,7 @@ function -dot-github-repo-install() {
 # never deleted. The baseline ran `rm -r` whenever `git remote -v` failed,
 # so a broken git (for example after an Xcode update, before the license
 # is accepted again) deleted the repository. That includes
-# /opt/homebrew, which brew/init.zsh passes on every startup.
+# /opt/homebrew, which a startup file may pass on every shell start.
 function -dot-github-repo-install-zsh() {
   local __test
   local __url

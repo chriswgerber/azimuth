@@ -9,14 +9,19 @@
 #   synth  a fixture (bench/fixture/gen.zsh) started by a .zshrc that sources
 #          the variant's main.zsh and calls -dot-main, or by files printed
 #          by -dot-azimuth-bootstrap.
-#   real   APFS clones of ~/.dotfiles and ~/Library/Caches/com.chriswgerber.dotfiles,
+#   real   APFS clones of ~/.dotfiles and ~/Library/Caches/$AZ_REAL_CACHE_NAME,
 #          with the variant installed as the cache's azimuth checkout. Starts
 #          through a copy of the user's ~/.zshrc. Writes stay inside the clone.
+#
+# Machine-specific settings go in bench/local.zsh (gitignored), for example:
+#   AZ_REAL_HOME_ITEMS=(.config .local/share)   # HOME paths to clone
 
 AZ_REPO=${AZ_REPO:-${${(%):-%x}:A:h:h:h}}
-AZ_REAL_CACHE_NAME=com.chriswgerber.dotfiles
-# HOME paths cloned into real envs (startup files test for these).
-(( ${+AZ_REAL_HOME_ITEMS} )) || AZ_REAL_HOME_ITEMS=(Library/Fonts .pyenv .rbenv .jenv .config Documents/atuin)
+[[ -r $AZ_REPO/bench/local.zsh ]] && source $AZ_REPO/bench/local.zsh
+: ${AZ_REAL_CACHE_NAME:=com.chriswgerber.dotfiles}
+# HOME paths cloned into real envs, so startup files that check for them take
+# the same branches as on the real machine.
+(( ${+AZ_REAL_HOME_ITEMS} )) || AZ_REAL_HOME_ITEMS=(.config)
 # The user's real home, from the user database. Tests replace $HOME with a
 # sandbox.
 AZ_REAL_HOME=${AZ_REAL_HOME:-$(dscl . -read /Users/${USER:-$(id -un)} NFSHomeDirectory 2>/dev/null | awk '{print $2}')}
@@ -69,8 +74,8 @@ function az_env_new_real() {
   print -r -- $cache/azimuth > $env/.lib
   sed "s|$h/.dotfiles|$env/dotfiles|g" $h/.zshrc > $env/home/.zshrc
   # Clone the HOME state the startup files check, so they take the same
-  # branches as on the real machine. For example, fonts/init.zsh runs a font
-  # installer when ~/Library/Fonts/Hack-Regular.ttf is missing.
+  # branches as on the real machine (an installer that runs when a file is
+  # missing would otherwise run on every start).
   local item
   for item in $AZ_REAL_HOME_ITEMS; do
     [[ -e $h/$item ]] || continue

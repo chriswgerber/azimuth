@@ -5,7 +5,10 @@ setup_no_load=1
 function skip_if() { ! (( $+commands[jq] )) }
 
 function test_report_builds_from_sample() {
-  run zsh -f $AZ_REPO/bench/report.zsh --results $AZ_REPO/bench/results/sample --out $T/report.md
+  # Synthetic results, generated here: real ones carry machine and dotfiles
+  # details and aren't committed.
+  zsh -f $AZ_REPO/bench/fixture/sample-results.zsh $T/sample || { fail "sample generator failed"; return }
+  run zsh -f $AZ_REPO/bench/report.zsh --results $T/sample --out $T/report.md
   assert_status 0 $rc
   assert_file $T/report.md
   local s=$(<$T/report.md) h
@@ -14,6 +17,9 @@ function test_report_builds_from_sample() {
     assert_contains $'\n'"$h" "$s" "section $h"
   done
   assert_not_contains "null" "$s" "no missing values"
+  # The sample's numbers are whole: catches integer division in the report.
+  assert_contains "**Yes, 40%.**" "$s" "percentages use floating point"
+  assert_contains "got 5–5× faster" "$s" "speedup ratios use floating point"
   assert_not_contains "jq: error" "$s$err"
   assert_not_contains "bad option" "$err"
   assert_contains "| \`gen-rust\` |" "$s"

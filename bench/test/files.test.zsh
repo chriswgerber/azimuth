@@ -87,13 +87,13 @@ function test_dir_repos_upgrade_ignores_only_second_arg() {
 }
 
 function test_cache_repos_update_uses_first_ignore_only() {
-  _mk_repos $DOT_CACHE_DIR azimuth Hasklig oh-my-zsh
-  typeset -ga DOT_UPGRADE_IGNORE=(azimuth Hasklig)
+  _mk_repos $DOT_CACHE_DIR azimuth second-repo oh-my-zsh
+  typeset -ga DOT_UPGRADE_IGNORE=(azimuth second-repo)
   run -dot-cache-repos-update
-  assert_contains "Upgrading $DOT_CACHE_DIR, ignoring azimuth Hasklig" "$out"
+  assert_contains "Upgrading $DOT_CACHE_DIR, ignoring azimuth second-repo" "$out"
   local calls=$(az_calls)
   assert_not_contains "$DOT_CACHE_DIR/azimuth pull" "$calls"
-  assert_contains "git -C $DOT_CACHE_DIR/Hasklig pull origin master" "$calls" "Hasklig pulled (bug)"
+  assert_contains "git -C $DOT_CACHE_DIR/second-repo pull origin master" "$calls" "second-repo pulled (bug)"
   assert_contains "git -C $DOT_CACHE_DIR/oh-my-zsh pull origin master" "$calls"
 }
 

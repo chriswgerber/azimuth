@@ -26,7 +26,7 @@ pub fn repo_install(repo: &str, dir: &str, protocol_arg: &str, git_protocol: &st
     // Safety change from the baseline: never delete a directory that has
     // .git. The baseline ran `rm -r` whenever `git remote -v` failed (for
     // example git broken after an Xcode update), which can delete
-    // /opt/homebrew because brew/init.zsh passes it on every startup.
+    // /opt/homebrew when a startup file passes it on every shell start.
     if has_git {
         writeln!(err, "azimuth: {dir} has a .git directory, but 'git -C {dir} remote -v' failed; not deleting it")?;
         return Ok(1);

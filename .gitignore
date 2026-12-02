@@ -15,10 +15,12 @@
 # Generated on each machine by -dot-init-compile.
 .azimuth/
 
-# Benchmark scratch space and results. One sample set is committed for the
-# report test.
+# Benchmark scratch space, results, the report built from them, and local
+# settings. Results and the report describe the machine and its dotfiles, so
+# none are committed. The report test uses bench/fixture/sample-results.zsh.
 /bench/.build/
 /bench/inventory.tsv
-/bench/results/*
-!/bench/results/sample/
+/bench/results/
+/bench/local.zsh
+/docs/perf-report.md
 /config.mk

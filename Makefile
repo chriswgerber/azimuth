@@ -153,8 +153,9 @@ bench-all: libexec/azimuth main.zsh init.zsh
 	zsh -f bench/compare.zsh --fixture synth --rounds 60
 	if echo " $(BENCH_FIXTURES) " | grep -q ' real '; then zsh -f bench/compare.zsh --fixture real --rounds 40 && zsh -f bench/outside.zsh; fi
 
-# docs/perf-report.md from bench/results (REPORT_RESULTS=bench/results/sample
-# rebuilds it from the committed sample set).
+# docs/perf-report.md (gitignored) from bench/results. To see the format
+# without running benchmarks: zsh bench/fixture/sample-results.zsh /tmp/s &&
+# make report REPORT_RESULTS=/tmp/s
 REPORT_RESULTS?=bench/results
 report: SHELL:=$(CLEAN_SHELL)
 report:

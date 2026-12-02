@@ -1,8 +1,8 @@
 #!/bin/zsh -f
 # Build docs/perf-report.md from benchmark and test results.
 #
-# Inputs (under --results, default bench/results; bench/results/sample is the
-# committed copy used by the report test):
+# Inputs (under --results, default bench/results; the report test uses the
+# synthetic set from bench/fixture/sample-results.zsh):
 #   <variant>/<fixture>.json   bench/run.zsh
 #   compare/<fixture>.json     bench/compare.zsh (interleaved medians)
 #   outside/real.json          bench/outside.zsh
@@ -11,7 +11,9 @@
 # Usage: zsh bench/report.zsh [--results DIR] [--out FILE]
 
 emulate -L zsh
-setopt extended_glob pipe_fail
+# Floating-point arithmetic throughout: with whole-number inputs, zsh would
+# otherwise use integer division (300 / 500 = 0).
+setopt extended_glob pipe_fail force_float
 local root=${0:A:h:h}
 local R=$root/bench/results out=$root/docs/perf-report.md
 while (( $# )); do
@@ -79,7 +81,7 @@ print -r -- "| Is shell startup faster with the Rust executables? | **No.** On t
 print -r -- "| Is shell startup faster after this work? | **Yes, $(pct $b_real $g_real)%.** Real dotfiles: $(r0 $b_real) → $(r0 $g_real) ms. Synthetic fixture: $(r0 $b_syn) → $(r0 $g_syn) ms. The gain comes from removing subprocesses from the zsh startup functions (\`zsh-opt\`, $(r0 $o_real) ms), not from Rust. A new machine on the old code pays $(r0 $nozwc) ms on every start, because a zcompile bug means the \`.zwc\` files never get built. |"
 print -r -- "| Are function calls faster? | **Some.** \`-dot-help\`: $(r0 $(( help_b / 1000 ))) ms (baseline) → $(r0 $(( help_r / 1000 ))) ms with the binary. The startup functions got $(r0 $sp[1])–$(r0 $sp[-1])× faster in zsh alone (per-call table). Commands that mostly wait on one external program (git, brew) don't change, and \`-dot-symlink-update\` on its slow path is slower with the binary. |"
 print -r -- "| Is memory lower? | **No measurable change.** The shell's resident set after startup is $(J '."zsh/real".memory.rss_after_startup_kb | sort | .[length/2|floor] / 1024 * 10 | floor / 10') MB (baseline) and $(J '."gen-rust/real".memory.rss_after_startup_kb | sort | .[length/2|floor] / 1024 * 10 | floor / 10') MB (Rust build) on the real dotfiles. The binary isn't resident: it exits after each call. |"
-print -r -- "| What else would help? | Outside this repo: dropping the per-startup \`pyenv\`/\`rbenv\` rehash, moving plugin installs out of startup, and removing a duplicate \`compinit\` take the real startup from $(r0 $ab_asis) to $(r0 $ab_all) ms (measured on a clone). |"
+print -r -- "| What else would help? | Outside this repo: dropping the per-startup rehash in cached version-manager init scripts, moving plugin installs out of startup, and removing a duplicate \`compinit\` take the real startup from $(r0 $ab_asis) to $(r0 $ab_all) ms (measured on a clone). |"
 print
 print -r -- "Startup on the real dotfiles, interleaved medians (ms):"
 print
@@ -101,7 +103,7 @@ print
 print -r -- "Fixtures:"
 print
 print -r -- "- **synth**: \`bench/fixture/gen.zsh\`, 20 projects with 5 functions each. Each \`config.zsh\` calls \`-dot-fpath-add\` twice and \`-dot-path-add\`, and each \`init.zsh\` calls \`-dot-symlink-update\` and \`-dot-cache-read-file\`, matching how the real dotfiles use the library. Every \`.zwc\` a long-lived machine has is built first; \`synth-nozwc\` skips that to model a new machine."
-print -r -- "- **real**: APFS clones of \`~/.dotfiles\`, \`~/Library/Caches/com.chriswgerber.dotfiles\` (oh-my-zsh and the cached tool init scripts), and the HOME state the startup files test (\`Library/Fonts\`, \`.pyenv\`, \`.rbenv\`, \`.jenv\`, \`.config\`, \`Documents/atuin\`), started through a copy of \`~/.zshrc\`. All writes stay in the clone."
+print -r -- "- **real**: APFS clones of \`~/.dotfiles\`, its cache directory (plugins and cached tool init scripts), and the HOME paths the startup files check (listed in the local, uncommitted \`bench/local.zsh\`), started through a copy of \`~/.zshrc\`. All writes stay in the clone."
 print
 print -r -- "Method:"
 print
@@ -238,7 +240,7 @@ print -r -- "| Function | Calls | Total | Self |"
 print -r -- "|---|---|---|---|"
 J -r '."gen/real".zprof[0:12][] | "| `\(.name)` | \(.calls) | \(.total_ms) | \(.self_ms) |"'
 print
-print -r -- "\`-dot-file-source\` self time is the top-level code of the dotfiles' own \`config.zsh\`/\`init.zsh\` files; \`-dot-cache-read-file\` self time is the cached tool scripts it sources (pyenv, rbenv, mise, atuin, ...)."
+print -r -- "\`-dot-file-source\` self time is the top-level code of the dotfiles' own \`config.zsh\`/\`init.zsh\` files; \`-dot-cache-read-file\` self time is the cached tool init scripts it sources."
 print
 
 print -r -- "### The resolved startup list"
@@ -277,7 +279,7 @@ typeset -A ab_desc=(
   no-debug "Remove \`export ZSH_DEBUG=1\` from config.zsh (also stops loading zprof)"
   no-compinit "Remove the bare \`compinit\` from init.zsh (oh-my-zsh and azimuth already run it)"
   no-installs "Move \`-dot-github-plugin-add\`, \`-dot-github-repo-install\`, \`-dot-omz-install\` out of startup (keep the \`plugins\` list)"
-  no-rehash "Regenerate the pyenv/rbenv init caches with \`--no-rehash\`"
+  no-rehash "Regenerate the cached version-manager init scripts with \`--no-rehash\`"
   all "All of the above"
 )
 local n m
@@ -300,9 +302,9 @@ print -r -- "Bugs found while characterizing the library. \"Fixed\" means fixed 
 print
 print -r -- "| # | Where | Finding | Status |"
 print -r -- "|---|---|---|---|"
-print -r -- "| 1 | \`-dot-github-repo-install\` | Runs \`rm -r\` on the target whenever \`git -C dir remote -v\` fails, even when the directory is a repository. \`brew/init.zsh\` passes \`\$HOMEBREW_REPOSITORY\` (\`/opt/homebrew\`) on every startup, so a broken git (for example after an Xcode update, before the license is accepted again) deletes Homebrew the next time a shell starts. | **Fixed**: a directory with \`.git\` is never deleted; the function reports the failure and returns 1. |"
+print -r -- "| 1 | \`-dot-github-repo-install\` | Runs \`rm -r\` on the target whenever \`git -C dir remote -v\` fails, even when the directory is a repository. A startup file that passes \`\$HOMEBREW_REPOSITORY\` (\`/opt/homebrew\`) runs this on every startup, so a broken git (for example after an Xcode update, before the license is accepted again) deletes Homebrew the next time a shell starts. | **Fixed**: a directory with \`.git\` is never deleted; the function reports the failure and returns 1. |"
 print -r -- "| 2 | \`-dot-cache-fnc-dir\` | Passes the file list to \`zcompile\` as one word, so every compile fails and removes the \`.zwc\`. On a new machine no \`.zwc\` is ever built and every startup retries: $(r0 $nozwc) ms against $(J '."zsh/synth".startup.mean_ms|floor') ms with them (synth). | **Fixed** |"
-print -r -- "| 3 | \`-dot-cache-repos-update\` / \`-dot-dir-repos-upgrade\` | Only the first \`DOT_UPGRADE_IGNORE\` entry is honored (only \`\$2\` is read). With the current config, \`Hasklig\`, \`Homebrew\`, \`oh-my-zsh\`, and \`zsh_custom\` are pulled despite being listed. | Kept (parity); one-line fix: pass the list and use every entry. |"
+print -r -- "| 3 | \`-dot-cache-repos-update\` / \`-dot-dir-repos-upgrade\` | Only the first \`DOT_UPGRADE_IGNORE\` entry is honored (only \`\$2\` is read), so every later entry is pulled despite being listed. | Kept (parity); one-line fix: pass the list and use every entry. |"
 print -r -- "| 4 | \`-dot-dir-repos-upgrade\` | Tests \`\${#__ignore_dirs[@]}\` (never set), so the no-ignore branch is dead code, and the live branch also skips directories literally named \`\"\"\`. | Kept (parity) |"
 print -r -- "| 5 | \`-dot-help <cmd>\` | The filter pattern becomes \`**\` with a command argument, so it prints only a blank line. | Kept (parity) |"
 print -r -- "| 6 | \`-dot-fpath-recompile\` | \`set -v\` leaks into the calling shell (verbose stays on). | **Fixed** |"
@@ -323,10 +325,10 @@ print
 print -r -- "Ranked by measured gain on the real dotfiles."
 print
 print -r -- "1. **Use this branch's startup path** (\`init.zsh\` and the rewritten startup functions): $(r0 $(( b_real - g_real ))) ms per shell ($(r0 $b_real) → $(r0 $g_real) ms), $(r0 $(( b_syn - g_syn ))) ms on the synthetic fixture, and new machines stop recompiling \`.zwc\` files on every start. No binary needed."
-print -r -- "2. **Regenerate the pyenv and rbenv caches without rehash**: in the \`upgrade.zsh\` that writes them, use \`pyenv init - --no-rehash zsh\` and \`rbenv init - --no-rehash zsh\`, and rehash during upgrades instead. Saves $(r0 $(( ab_asis - $(ab no-rehash) ))) ms per shell."
-print -r -- "3. **Move installs out of startup**: \`-dot-github-plugin-add\`, \`-dot-github-repo-install\`, and \`-dot-omz-install\` in \`config.zsh\`, \`aws/\`, \`brew/\`, \`fonts/\`, and \`iterm/init.zsh\` start \`git\` on every shell. Put them in \`install\`/\`upgrade.zsh\` and keep only \`plugins+=(...)\` at startup. Saves $(r0 $(( ab_asis - $(ab no-installs) ))) ms, and takes the \`rm -r\` path (finding 1) off the startup path even with old azimuth checkouts."
-print -r -- "4. **Run compinit once**: \`~/.dotfiles/init.zsh\` runs a full \`compinit\` before oh-my-zsh runs its own and azimuth runs \`compinit -C\`. It also writes a second dump (\`~/.zcompdump\`, next to \`\$ZSH_COMPDUMP\`). Saves $(r0 $(( ab_asis - $(ab no-compinit) ))) ms."
-print -r -- "5. **Per-command lag** ($(J '."gen/real".zsh_bench.command_lag_ms|floor') ms): the precmd/preexec hooks above (deferred git status, \`mise\` hook, \`atuin\`) run on every command. \`mise activate --shims\` instead of the hook, and checking whether the deferred git status is still needed, are the candidates."
+print -r -- "2. **Regenerate cached version-manager init scripts without rehash**: in the \`upgrade.zsh\` that writes them, pass \`--no-rehash\` to the tool's \`init -\` command, and rehash during upgrades instead. Saves $(r0 $(( ab_asis - $(ab no-rehash) ))) ms per shell."
+print -r -- "3. **Move installs out of startup**: \`-dot-github-plugin-add\`, \`-dot-github-repo-install\`, and \`-dot-omz-install\` calls in the dotfiles' \`config.zsh\` and \`init.zsh\` files start \`git\` on every shell. Put them in \`install\`/\`upgrade.zsh\` and keep only \`plugins+=(...)\` at startup. Saves $(r0 $(( ab_asis - $(ab no-installs) ))) ms, and takes the \`rm -r\` path (finding 1) off the startup path even with old azimuth checkouts."
+print -r -- "4. **Run compinit once**: the dotfiles' root \`init.zsh\` runs a full \`compinit\` before oh-my-zsh runs its own and azimuth runs \`compinit -C\`. It also writes a second dump (\`~/.zcompdump\`, next to \`\$ZSH_COMPDUMP\`). Saves $(r0 $(( ab_asis - $(ab no-compinit) ))) ms."
+print -r -- "5. **Per-command lag** ($(J '."gen/real".zsh_bench.command_lag_ms|floor') ms): the precmd/preexec hooks above run on every command. Start with the slowest ones: replace a tool's prompt hook with its shims mode where it has one, and drop hooks that are no longer needed."
 print -r -- "6. **Install the Rust binary for \`-dot-help\` and maintenance, not for startup**: \`-dot-help\` goes from $(r0 $(( help_b / 1000 ))) to $(r0 $(( help_r / 1000 ))) ms, and \`-dot-fpath-recompile\` and \`-dot-cache-fnc-clear\` get faster, but startup doesn't ($(r0 $r_real) against $(r0 $g_real) ms on the real dotfiles)."
 print -r -- "7. **Reconsider the resolved list's hint**: \`-dot-init-compile\` doesn't improve startup measurably (above), and the hint shows whenever the list is stale. Making the hint opt-in, or dropping the list, costs nothing."
 print -r -- "8. **No change needed for \`ZSH_DEBUG\`**: loading \`zsh/zprof\` at every start has no measurable cost ($(r0 $(ab no-debug)) against $(r0 $ab_asis) ms). It does make \`-dot-brew-upgrade\` verbose."
